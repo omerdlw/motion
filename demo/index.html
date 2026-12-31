@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motion demo</title>
+<style>
+  body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; background: #0e0e11; color: #eee; }
+  section { max-width: 720px; margin: 0 auto 48px; }
+  h2 { font-size: 15px; font-weight: 600; }
+  .stage { position: relative; min-height: 160px; border-radius: 16px; background: #18181d; overflow: hidden; display: flex; align-items: center; padding: 24px; gap: 12px; flex-wrap: wrap; }
+  .card { width: 96px; height: 96px; border-radius: 16px; background: #e8e3d8; cursor: pointer; }
+  .ball { position: absolute; left: 0; top: 0; width: 48px; height: 48px; border-radius: 50%; background: #ffb454; pointer-events: none; }
+  .dot { width: 40px; height: 40px; border-radius: 10px; background: #7aa2f7; }
+  button, input { font: inherit; }
+  #list { flex-direction: column; align-items: stretch; }
+  .row { padding: 10px 16px; border-radius: 16px; background: #2a2a33; }
+  .row.open { padding-block: 34px; }
+  .row span { display: inline-block; }
+  #tabs { display: flex; gap: 8px; }
+  #tabs button { position: relative; background: none; }
+  #tabs [data-layout="line"] { position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: #ffb454; }
+  .poster { width: 160px; height: 232px; border-radius: 16px; overflow: hidden; cursor: pointer; }
+  .poster [data-part="image"] { width: 100%; height: 100%; background: linear-gradient(160deg, #6d597a, #e56b6f 55%, #eaac8b); }
+  button { border: 0; border-radius: 16px; padding: 8px 16px; background: #2a2a33; color: inherit; cursor: pointer; }
+</style>
+
+<section>
+  <p><label><input type="checkbox" id="blur" checked> Blur</label></p>
+  <h2>Layout: karıştır, ekle, bir satıra tıkla</h2>
+  <div class="stage" id="list"></div>
+  <p><button id="shuffle">Karıştır</button> <button id="push">Ekle</button></p>
+</section>
+
+<section>
+  <h2>Layout: kayan sekme çizgisi</h2>
+  <div id="tabs"><button>Günlük</button><button>Listeler</button><button>İncelemeler ve yorumlar</button></div>
+</section>
+
+<section>
+  <h2>Tarif: poster kartı (hover, basma, giriş, çıkış)</h2>
+  <div class="stage" id="shelf" style="min-height: 280px"></div>
+  <p><button id="add">Kart ekle</button> <button id="remove">Kartı çıkar</button></p>
+</section>
+
+<section>
+  <h2>Hover ve basma (spring)</h2>
+  <div class="stage"><div class="card" id="card"></div></div>
+</section>
+
+<section>
+  <h2>Kesilme: sahneye art arda tıkla</h2>
+  <div class="stage" id="field" style="min-height: 280px"><div class="ball" id="ball"></div></div>
+</section>
+
+<section>
+  <h2>Stagger</h2>
+  <div class="stage" id="grid"></div>
+  <p><button id="replay">Tekrar oynat</button></p>
+</section>
+
+<section>
+  <h2>Kontroller</h2>
+  <div class="stage"><div class="dot" id="runner"></div></div>
+  <p>
+    <button data-do="play">Oynat</button>
+    <button data-do="pause">Durdur</button>
+    <button data-do="reverse">Ters çevir</button>
+    <input id="scrub" type="range" min="0" max="2" step="0.01" value="0">
+  </p>
+</section>
+
+<script type="module">
+  import { animate, recipe, spring } from "../src/index.ts";
+  import { layout } from "../src/layout.ts";
+
+  const $ = (id) => document.getElementById(id);
+  const soft = spring({ duration: 0.65, bounce: 0.2 });
+  const blur = (amount) => ($("blur").checked ? amount : 0);
+  const flow = (timing) => ({ ...timing, motionBlur: blur(6) });
+
+  const card = $("card");
+  card.onpointerenter = () => animate(card, { scale: 1.08 }, soft);
+  card.onpointerleave = () => animate(card, { scale: 1 }, soft);
+  card.onpointerdown = () => animate(card, { scale: 0.96 }, spring({ duration: 0.45, bounce: 0.2 }));
+  card.onpointerup = () => animate(card, { scale: 1.08 }, soft);
+
+  const posterWith = (amount) => recipe({
+    enter: { opacity: 0, y: 16, blur: amount, timing: { duration: 0.8 } },
+    exit: { opacity: 0, scale: 0.94, blur: amount, timing: { duration: 0.5 } },
+    press: { scale: 0.97, timing: spring({ duration: 0.45, bounce: 0.2 }) },
+    rest: spring({ duration: 0.8, bounce: 0.2 }),
+    parts: { image: { hover: { scale: 1.06, timing: spring({ duration: 0.9 }) } } },
+  });
+  const cards = [];
+  const add = () => {
+    const root = $("shelf").appendChild(Object.assign(document.createElement("div"), { className: "poster", tabIndex: 0 }));
+    root.appendChild(document.createElement("div")).dataset.part = "image";
+    cards.push(posterWith(blur(10)).attach(root));
+  };
+  $("add").onclick = add;
+  $("remove").onclick = () => cards.pop()?.exit();
+  add();
+  add();
+  add();
+
+  const list = $("list");
+  let made = 0;
+  const row = () => {
+    const el = Object.assign(document.createElement("div"), { className: "row" });
+    el.appendChild(Object.assign(document.createElement("span"), { textContent: `Satır ${++made}` })).dataset.layout = `text-${made}`;
+    el.onclick = () => layout(list, () => el.classList.toggle("open"));
+    return el;
+  };
+  for (let i = 0; i < 4; i++) list.append(row());
+  $("shuffle").onclick = () => layout(list, () => [...list.children].sort(() => Math.random() - 0.5).forEach((el) => list.append(el)), flow());
+  $("push").onclick = () => {
+    const el = row();
+    layout(list, () => list.prepend(el));
+    animate(el, { opacity: [0, 1], blur: [blur(8), 0] }, { duration: 0.7 });
+  };
+
+  const tabs = $("tabs");
+  const line = document.createElement("span");
+  line.dataset.layout = "line";
+  tabs.firstElementChild.append(line);
+  for (const tab of tabs.querySelectorAll("button"))
+    tab.onclick = () => layout(tabs, () => tab.append(line), spring({ duration: 0.7, bounce: 0.18 }));
+
+  const field = $("field");
+  field.onpointerdown = (event) => {
+    const box = field.getBoundingClientRect();
+    animate($("ball"), { x: event.clientX - box.left - 24, y: event.clientY - box.top - 24 }, flow(spring({ duration: 1, bounce: 0.25 })));
+  };
+
+  const dots = Array.from({ length: 24 }, () => $("grid").appendChild(Object.assign(document.createElement("div"), { className: "dot" })));
+  const replay = () => animate(dots, { opacity: [0, 1], y: [16, 0], blur: [blur(8), 0] }, { duration: 0.8, delay: (i) => i * 0.045 });
+  $("replay").onclick = replay;
+  replay();
+
+  let run;
+  const prepare = () => {
+    run?.cancel();
+    run = animate($("runner"), { x: [0, 600], rotate: [0, 360] }, flow({ duration: 2, ease: [0.4, 0, 0.6, 1] }));
+    run.pause();
+    run.time = 0;
+  };
+  prepare();
+  $("blur").onchange = prepare;
+  for (const button of document.querySelectorAll("[data-do]")) button.onclick = () => run[button.dataset.do]();
+  $("scrub").oninput = (event) => {
+    run.pause();
+    run.time = Number(event.target.value);
+  };
+</script>
+</html>

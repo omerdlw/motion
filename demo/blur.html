@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motion blur karşılaştırma</title>
+<style>
+  body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; background: #0e0e11; color: #eee; }
+  main { max-width: 900px; margin: 0 auto; }
+  .lane { display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .track { position: relative; height: 96px; border-radius: 16px; background: #18181d; }
+  .card { position: absolute; left: 12px; top: 12px; width: 120px; height: 72px; box-sizing: border-box; padding: 12px; border-radius: 16px; background: linear-gradient(135deg, #e0a458, #d66b8f); color: #16121a; font-weight: 700; }
+  button, select { font: inherit; border: 0; border-radius: 16px; padding: 8px 16px; background: #2a2a33; color: inherit; cursor: pointer; }
+  .bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 24px; }
+</style>
+<main>
+  <h2>Aynı hareket, altı farklı blur</h2>
+  <div class="bar">
+    <button id="play">Oynat</button>
+    <label>Hız <select id="speed"><option value="0.45">Hızlı</option><option value="0.8" selected>Orta</option><option value="1.6">Yavaş</option></select></label>
+    <label>Güç <input id="power" type="range" min="0" max="2" step="0.1" value="1"></label>
+    <label><input type="checkbox" id="spin"> Dönerek</label>
+    <label><input type="checkbox" id="loop"> Sürekli</label>
+  </div>
+  <div id="lanes"></div>
+</main>
+<script type="module">
+  import { animate, spring } from "../src/index.ts";
+  import { directionalBlur, stretch, trail } from "../src/effects.ts";
+
+  const $ = (id) => document.getElementById(id);
+  const KINDS = [
+    ["Blur yok", () => []],
+    ["Yumuşak (bugünkü)", (p) => [8 * p]],
+    ["Esneme", (p) => [stretch(0.2 * p)]],
+    ["Yönlü", (p) => [directionalBlur(14 * p)]],
+    ["İz", () => [trail()]],
+    ["Yönlü + esneme", (p) => [directionalBlur(12 * p), stretch(0.12 * p)]],
+  ];
+  const lanes = KINDS.map(([name, make]) => {
+    const lane = $("lanes").appendChild(Object.assign(document.createElement("div"), { className: "lane" }));
+    lane.innerHTML = `<strong>${name}</strong><div class="track"><div class="card">Satır 1<br>Film</div></div>`;
+    return { make, card: lane.querySelector(".card") };
+  });
+
+  let there = false;
+  const play = async () => {
+    there = !there;
+    const timing = spring({ duration: Number($("speed").value), bounce: 0.12 });
+    const runs = lanes.map(({ make, card }) => {
+      const x = there ? card.parentElement.clientWidth - card.offsetWidth - 24 : 0;
+      const rotate = $("spin").checked && there ? 360 : 0;
+      return animate(card, { x, rotate }, { ...timing, motionBlur: make(Number($("power").value)) });
+    });
+    await Promise.all(runs.map((run) => run.finished));
+    if ($("loop").checked) setTimeout(play, 200);
+  };
+  $("play").onclick = play;
+  $("loop").onchange = () => $("loop").checked && play();
+</script>
+</html>

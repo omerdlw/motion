@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motion sayfa demo</title>
+<style>
+  body { margin: 0; font: 15px/1.6 system-ui, sans-serif; background: #0e0e11; color: #eee; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px; }
+  .bar { position: fixed; top: 0; left: 0; height: 3px; width: 100%; background: #ffb454; scale: 0 1; transform-origin: left; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .poster { aspect-ratio: 2 / 3; border-radius: 16px; cursor: pointer; border: 0; padding: 0; }
+  .hero { width: 260px; aspect-ratio: 2 / 3; border-radius: 24px; }
+  button.plain { font: inherit; border: 0; border-radius: 16px; padding: 8px 16px; background: #2a2a33; color: inherit; cursor: pointer; }
+  p { background: #18181d; border-radius: 16px; padding: 24px; }
+</style>
+<div class="bar"></div>
+<main></main>
+<script type="module">
+  import { animate } from "../src/index.ts";
+  import { transition } from "../src/page.ts";
+  import { inView, scroll, scrollTo } from "../src/scroll.ts";
+
+  const main = document.querySelector("main");
+  const FILMS = [["#7a3b2e", "#e0a458"], ["#1f3a5f", "#7fb7be"], ["#3d2a54", "#d66b8f"], ["#1f4d3a", "#c9d66b"], ["#5a1e2c", "#f0765a"], ["#26333d", "#9fb0c8"]];
+  const paint = ([a, b]) => `background: linear-gradient(160deg, ${a}, ${b})`;
+  let stops = [];
+
+  function reveal() {
+    stops.forEach((stop) => stop());
+    stops = [
+      inView(main.querySelectorAll("p"), (p) => void animate(p, { opacity: [0, 1], y: [24, 0] }, { duration: 0.85 }), { once: true }),
+    ];
+  }
+
+  function home() {
+    main.innerHTML = `<h2>Bir postere tıkla</h2><div class="grid">${FILMS.map(
+      (film, i) => `<button class="poster" data-film="${i}" data-carry="poster-${i}" style="${paint(film)}" aria-label="Film ${i + 1}"></button>`,
+    ).join("")}</div>`;
+    window.scrollTo(0, 0);
+    reveal();
+  }
+
+  function film(i) {
+    main.innerHTML = `<button class="plain" data-back>Geri</button><h2>Film ${i + 1}</h2>
+      <div class="hero" data-carry="poster-${i}" style="${paint(FILMS[i])}"></div>
+      ${Array.from({ length: 8 }, (_, n) => `<p>Bölüm ${n + 1}. Görünüme girince gelir; üstteki çizgi okuduğun yeri gösterir.</p>`).join("")}
+      <button class="plain" data-top>Başa dön</button>`;
+    window.scrollTo(0, 0);
+    reveal();
+  }
+
+  main.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-film], [data-back], [data-top]");
+    if (!target) return;
+    if (target.hasAttribute("data-top")) return void scrollTo(0);
+    const back = target.hasAttribute("data-back");
+    transition(back ? home : () => film(Number(target.dataset.film)), {
+      carry: back ? undefined : `poster-${target.dataset.film}`,
+      exit: { opacity: 0, blur: 8 },
+      enter: { opacity: 0, y: 16, blur: 8 },
+    });
+  });
+
+  home();
+  scroll((p) => (document.querySelector(".bar").style.scale = `${p} 1`));
+</script>
+</html>

@@ -1,0 +1,14 @@
+node_modules
+dist
+.superpowers
+site/dist
+
+CLAUDE.md
+.claude/
+**/docs/superpowers/
+YAPILACAKLAR.md
+.DS_Store
+*.tgz
+.env
+.env.local
+RELEASING.md

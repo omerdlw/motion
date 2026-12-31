@@ -1,0 +1,101 @@
+{
+  "name": "@omerdlw/motion",
+  "version": "1.0.0",
+  "description": "Small, zero-dependency animation library for the web: springs, layout animations, page transitions, motion blur and a React layer.",
+  "keywords": [
+    "animation",
+    "spring",
+    "motion",
+    "motion-blur",
+    "layout-animation",
+    "page-transition",
+    "waapi",
+    "react"
+  ],
+  "license": "MIT",
+  "author": "Ömer Deliavcı",
+  "homepage": "https://omerdlw.github.io/motion/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omerdlw/motion.git"
+  },
+  "bugs": {
+    "url": "https://github.com/omerdlw/motion/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./layout": {
+      "types": "./dist/layout.d.ts",
+      "import": "./dist/layout.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./values": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./drag": {
+      "types": "./dist/drag.d.ts",
+      "import": "./dist/drag.js"
+    },
+    "./scroll": {
+      "types": "./dist/scroll.d.ts",
+      "import": "./dist/scroll.js"
+    },
+    "./effects": {
+      "types": "./dist/effects.d.ts",
+      "import": "./dist/effects.js"
+    },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "import": "./dist/page.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "size": "node scripts/size.mjs",
+    "demo": "vite --open /demo/",
+    "prepublishOnly": "npm run verify",
+    "site": "npm run dev --prefix site",
+    "site:build": "npm run build --prefix site",
+    "check:changelog": "node scripts/release-notes.mjs",
+    "verify": "npm run check:changelog && npm run typecheck && npm test && npm run build && npm run size"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/browser-playwright": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
