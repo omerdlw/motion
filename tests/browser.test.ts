@@ -2212,16 +2212,16 @@ test("directional blur follows the axis over the element's own filter", async ()
 test("trail draws echoes behind and removes them", async () => {
   const el = mover();
   el.id = "trailed";
-  const controls = animate(el, { x: 600 }, { ...slide, duration: 1.5, motionBlur: trail(3) });
+  /* The echoes part by drawn frames, not by time, so the move goes on until the test ends it. */
+  const controls = animate(el, { x: 600 }, { duration: 30, ease: [0, 0, 1, 1], motionBlur: trail(3) });
   const places = () => ghosts().map((each) => each.getBoundingClientRect().x);
-  /* The echoes part after a few frames, however long a busy machine takes to draw them. */
-  await vi.waitUntil(() => places()[0]! > places()[2]!, { interval: 16, timeout: 1400 });
+  await vi.waitUntil(() => places()[0]! > places()[2]!, { interval: 16, timeout: 10_000 });
   expect(ghosts()).toHaveLength(3);
   expect(document.querySelectorAll("#trailed")).toHaveLength(1);
   expect(el.getBoundingClientRect().x).toBeGreaterThan(places()[0]!);
-  await controls.finished;
-  await frames(300);
-  expect(ghosts()).toHaveLength(0);
+  controls.time = controls.duration;
+  expect(await controls.finished).toBe("finished");
+  await expect.poll(() => ghosts().length, { timeout: 5000 }).toBe(0);
   el.remove();
 });
 

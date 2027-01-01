@@ -30,11 +30,11 @@ function timingFor(options: AnimateOptions, property: string): AnimateOptions {
   return own ? ({ delay: options.delay, reduced: options.reduced, ...own } as AnimateOptions) : options;
 }
 
-export function watch(controls: Controls, options: AnimateOptions, count: number): Controls {
+/** Reports the mean progress of the elements to `onUpdate`; `delays` holds the delay of each. */
+export function watch(controls: Controls, options: AnimateOptions, delays: number[]): Controls {
   const { onUpdate } = options;
-  if (!onUpdate || count === 0) return controls;
+  if (!onUpdate || delays.length === 0) return controls;
   const curve = generator(options, 0, 1);
-  const delay = delayOf(options, 0, count);
   let stop: (() => void) | null = null;
   let last = -1;
   let idle = 0;
@@ -50,7 +50,7 @@ export function watch(controls: Controls, options: AnimateOptions, count: number
     }
     last = time;
     idle = 0;
-    onUpdate(curve.at(time - delay).value);
+    onUpdate(delays.reduce((sum, delay) => sum + curve.at(time - delay).value, 0) / delays.length);
   };
   const start = () => {
     idle = 0;
@@ -100,8 +100,9 @@ function animateElements(target: Target, keyframes: Keyframes, options: AnimateO
   const still = isInstant();
   const reduced = options.reduced !== "ignore" && prefersReduced();
   const { peak, effects } = parts(options.motionBlur);
+  const delays = list.map((_, i) => delayOf(options, i, list.length));
   const plans = list.flatMap((element, i) => {
-    const delay = delayOf(options, i, list.length);
+    const delay = delays[i]!;
     const made = channels(element, keyframes).map((channel) => {
       const own = timingFor(options, channel.property);
       const jump = still || (reduced && jumpsWhenReduced(channel.property));
@@ -122,7 +123,7 @@ function animateElements(target: Target, keyframes: Keyframes, options: AnimateO
     ),
   );
   void controls.finished.then(() => (jumps.over = true));
-  const watched = watch(controls, options, list.length);
+  const watched = watch(controls, options, delays);
   if (!reduced && !still) for (const effect of effects) for (const element of list) effect.run(element, watched);
   return watched;
 }

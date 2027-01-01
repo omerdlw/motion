@@ -23,4 +23,5 @@ animate(element, { x: 300 }, { motionBlur: [directionalBlur(12), stretch(0.12)] 
 - Effects run JavaScript on every frame. Avoid applying them to many elements at once.
 - `directionalBlur` uses an SVG filter and splits diagonal movement over both axes. It has not been tested in Safari.
 - Trail copies are placed at the document root, so styles from ancestor selectors may not apply to them. They can slightly dim the element.
+- A trail copy of a `<canvas>` keeps the drawing it had when the movement began.
 - Effects do not run when the user prefers reduced motion.

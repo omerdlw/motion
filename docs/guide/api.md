@@ -33,11 +33,13 @@ Every export of the package, by entry point, with its signature and the guide th
 | Export | Signature | Guide |
 |---|---|---|
 | `m` | One component per HTML and SVG tag, such as `m.div` | [React](react.md) |
+| `m.create` | `(component) => component`, animated | [React](react.md) |
 | `Presence` | Props `mode`, `initial`, `onExitComplete`, `data`, `propagate` | [React](react.md) |
 | `LayoutGroup` | Prop `timing` | [React](react.md) |
 | `useValue` | `(initial) => MotionValue` | [Values](values.md) |
 | `useDerived` | `(read) => MotionValue` | [Values](values.md) |
 | `useFollow` | `(source, spring) => MotionValue<number>` | [Values](values.md) |
+| `useScroll` | `(options?) => MotionValue<number>` | [React](react.md) |
 | `useReducedMotion` | `() => boolean` | [React](react.md) |
 | `useIsPresent` | `() => boolean` | [React](react.md) |
 | `usePresence` | `() => [present, remove]`; `remove` is `null` while present | [React](react.md) |
@@ -110,7 +112,7 @@ play(() => ({ duration: 0.4 }));
 | Entry point | Types |
 |---|---|
 | `@omerdlw/motion` | `AnimateOptions`, `BehaviorOptions`, `Bound`, `Controls`, `Ease`, `Effect`, `Generator`, `Keyframes`, `Look`, `MotionBlur`, `MotionConfig`, `Moves`, `Outcome`, `Recipe`, `Sample`, `SpringOptions`, `State`, `Target`, `TimingOptions`, `TweenOptions`, `Value` |
-| `@omerdlw/motion/react` | `MotionProps`, `MotionStyle` |
+| `@omerdlw/motion/react` | `MotionProps`, `MotionStyle`, `ElementSource` |
 | `@omerdlw/motion/values` | `MotionValue`, `CoastOptions` |
 | `@omerdlw/motion/drag` | `Drag`, `DragInfo`, `DragOptions`, `Edges` |
 | `@omerdlw/motion/scroll` | `Edge`, `InViewOptions`, `ScrollOptions`, `ScrollToOptions`, `Trip` |

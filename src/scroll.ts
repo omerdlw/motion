@@ -116,6 +116,16 @@ export interface InViewOptions {
   once?: boolean;
 }
 
+/** Fine enough to hear when an element taller or wider than the view fills it. */
+const STEPS = Array.from({ length: 1001 }, (_, i) => i / 1000);
+
+/** An element too large to show the asked amount counts once it fills the view. */
+function filled({ boundingClientRect: own, intersectionRect: seen, rootBounds: view }: IntersectionObserverEntry) {
+  if (!view || (own.width <= view.width && own.height <= view.height)) return false;
+  const fills = (got: number, size: number, most: number) => got >= Math.min(size, most) - size / 1000 - 1;
+  return fills(seen.width, own.width, view.width) && fills(seen.height, own.height, view.height);
+}
+
 export function inView(
   target: Target,
   entered: (element: Element) => void | (() => void),
@@ -125,8 +135,10 @@ export function inView(
   const leaving = new Map<Element, void | (() => void)>();
   const observer = new IntersectionObserver(
     (entries) => {
-      for (const { target: element, isIntersecting, intersectionRatio } of entries) {
-        const inside = isIntersecting && intersectionRatio >= threshold - 0.001;
+      for (const entry of entries) {
+        const { target: element, isIntersecting, intersectionRatio } = entry;
+        const inside =
+          isIntersecting && (intersectionRatio >= threshold - 0.001 || (threshold > 0 && filled(entry)));
         if (inside === leaving.has(element)) continue;
         if (inside) {
           leaving.set(element, entered(element));
@@ -137,10 +149,17 @@ export function inView(
         }
       }
     },
-    { root, rootMargin: margin, threshold },
+    { root, rootMargin: margin, threshold: threshold > 0 ? [threshold, ...STEPS] : threshold },
   );
   for (const element of elements(target)) observer.observe(element);
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    // With `once` nothing watches them leave, so this is where they are cleaned up.
+    if (once) {
+      for (const leave of leaving.values()) leave?.();
+      leaving.clear();
+    }
+  };
 }
 
 export interface Trip {

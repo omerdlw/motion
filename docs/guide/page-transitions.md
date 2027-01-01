@@ -45,4 +45,4 @@ transition(() => router.show(next), {
 - A new transition takes over from the running one, including elements in flight.
 - If `change` throws, the old view is restored and `finished` rejects.
 - With reduced motion, only `change` runs.
-- A carried `<canvas>` is copied blank.
+- A carried `<canvas>` shows the drawing it had when it was copied. A WebGL canvas created without `preserveDrawingBuffer` may be copied blank.

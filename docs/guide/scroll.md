@@ -21,6 +21,8 @@ scrollTo(0);
 | `axis` | `"x"` `"y"` | `"y"` |
 | `offset` | Two `"elementEdge viewEdge"` strings built from `start`, `center`, `end` or numbers | `["start end", "end start"]` |
 
+In React, [`useScroll`](react.md#usescroll) gives the same progress as a value.
+
 ## inView
 
 `inView(target, entered, options)` returns a function that stops observing. `entered` may return a function to run when the element leaves.
@@ -31,6 +33,8 @@ scrollTo(0);
 | `margin` | CSS margin around the root | |
 | `amount` | `"some"`, `"all"` or a number from 0 to 1 | `"some"` |
 | `once` | Fires only the first time | `false` |
+
+In React, `m` elements take an [`inView` prop](react.md#inview).
 
 ## scrollTo
 
@@ -45,5 +49,5 @@ scrollTo(0);
 ## Behavior
 
 - `scrollTo` stops as soon as the user scrolls, taps or presses a key.
-- With `once`, the leave function is not called.
-- `amount: "all"` never fires for an element taller than the view.
+- With `once`, leaving is not watched. The leave function is called when you stop observing.
+- An element too large for the view to show the asked `amount`, such as one taller than the view with `"all"`, counts once it fills the view.

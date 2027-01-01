@@ -26,6 +26,7 @@ layout(list, () => list.prepend(item));
 - Elements with `display: inline` are not tracked.
 - `reverse` stops at the previous state. `cancel`, or the next `layout` call, releases it.
 - Velocity carries over with springs only.
+- When motion is reduced or instant, nothing moves and `onUpdate` receives `1` once.
 
 ## Position only
 

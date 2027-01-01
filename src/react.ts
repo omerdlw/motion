@@ -2,18 +2,24 @@
 
 import {
   Children,
+  cloneElement,
   Component,
   createContext,
+  type ComponentPropsWithRef,
   type CSSProperties,
   createElement,
+  type ElementType,
+  type ExoticComponent,
   type FunctionComponent,
   isValidElement,
   type JSX,
   type ReactElement,
   type ReactNode,
   type Ref,
+  type RefObject,
   useCallback,
   useContext,
+  useEffect,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
@@ -26,7 +32,9 @@ import type { AnimateOptions } from "./animate.ts";
 import { snapshot } from "./layout.ts";
 import { prefersReduced, watchReduced } from "./reduced.ts";
 import { type Bound, type Look, makeRecipe, type Recipe } from "./recipe.ts";
-import { hold, type State } from "./stage.ts";
+import { soften } from "./behaviors.ts";
+import { inView as observe, type InViewOptions, scroll, type ScrollOptions } from "./scroll.ts";
+import { hold, layer, type State } from "./stage.ts";
 import type { SpringOptions } from "./generators.ts";
 import { derive, follow, type MotionValue, value, type Widen } from "./store.ts";
 import { defaultUnit, kebab, written } from "./values.ts";
@@ -42,6 +50,9 @@ export interface MotionProps {
   onRest?: (phase: "animate" | "exit") => void;
   hover?: Look;
   press?: Look;
+  /** The look it holds while it is in view. */
+  inView?: Look;
+  inViewOptions?: Omit<InViewOptions, "root"> & { root?: ElementSource };
   layout?: boolean | string;
   /** `position` moves to the new place without scaling to the new size. */
   layoutMode?: "position";
@@ -56,6 +67,20 @@ export type MotionStyle = {
   x?: number | string | MotionValue<any>;
   y?: number | string | MotionValue<any>;
 };
+
+/** The props of a created component: its own, with the motion props in place of any of the same name. */
+type Animated<Props> = Props extends unknown
+  ? Omit<Props, "style" | keyof MotionProps> &
+      MotionProps &
+      ("style" extends keyof Props ? { style?: MotionStyle } : unknown)
+  : never;
+
+interface Creator {
+  /** Animates a component that passes `ref` on to a DOM element. */
+  create<C extends FunctionComponent<any> | ExoticComponent<any>>(
+    component: C,
+  ): FunctionComponent<Animated<ComponentPropsWithRef<C>>>;
+}
 
 type Elements = {
   [Tag in keyof JSX.IntrinsicElements]: FunctionComponent<
@@ -120,8 +145,8 @@ function assign(ref: Ref<Element> | undefined, node: Element | null) {
 
 const readable = (_: string, value: unknown) => (typeof value === "function" ? String(value) : value);
 
-function useMotionElement(tag: string, props: MotionProps & { ref?: Ref<Element>; [key: string]: unknown }) {
-  const { enter, animate: held, animateKey, exit, onRest, hover, press, layout, layoutMode, timing, motion, ref, ...rest } = props;
+function useMotionElement(type: ElementType, props: MotionProps & { ref?: Ref<Element>; [key: string]: unknown }) {
+  const { enter, animate: held, animateKey, exit, onRest, hover, press, inView, inViewOptions, layout, layoutMode, timing, motion, ref, ...rest } = props;
   const context = useContext(Context);
   const group = useContext(Timing);
   const hydrating = useSyncExternalStore(never, no, yes);
@@ -159,6 +184,8 @@ function useMotionElement(tag: string, props: MotionProps & { ref?: Ref<Element>
 
   const setNode = useCallback(
     (element: Element | null) => {
+      // A component that merges refs itself may pass null instead of calling the cleanup.
+      if (!element && node.current) registry.delete(node.current);
       node.current = element;
       if (element && laid)
         registry.set(element, () => timings.current.own ?? timings.current.group);
@@ -205,6 +232,8 @@ function useMotionElement(tag: string, props: MotionProps & { ref?: Ref<Element>
       if (outcome === "finished" && mine === latest.current && node.current) rested.current?.("animate");
     });
   }, [holding]);
+
+  useInView(node, inView, inViewOptions, motion?.rest, timings);
 
   useLayoutEffect(
     () => () => {
@@ -262,7 +291,7 @@ function useMotionElement(tag: string, props: MotionProps & { ref?: Ref<Element>
   return createElement(
     Measure,
     { before: laid ? take : undefined },
-    createElement(tag, {
+    createElement(type, {
       ...rest,
       ...(rest.style !== undefined && { style: bindings.style }),
       ref: setNode,
@@ -270,6 +299,67 @@ function useMotionElement(tag: string, props: MotionProps & { ref?: Ref<Element>
       ...(layoutMode && { "data-layout-mode": layoutMode }),
     }),
   );
+}
+
+/** Holds `look` over `animate`, under `hover` and `press`, while the element is in view. */
+function useInView(
+  node: RefObject<Element | null>,
+  look: Look | undefined,
+  { root, margin, amount, once }: NonNullable<MotionProps["inViewOptions"]> = {},
+  rest: AnimateOptions | undefined,
+  timings: RefObject<{ own?: AnimateOptions }>,
+) {
+  const [token] = useState(() => ({}));
+  const inside = useRef(false);
+  const latest = useRef({ look, rest });
+  useInsertionEffect(() => {
+    latest.current = { look, rest };
+  });
+  const apply = useCallback(() => {
+    if (!node.current) return;
+    const { look, rest } = latest.current;
+    const { timing, ...state } = look ?? {};
+    const on = inside.current && look !== undefined;
+    const given = (on ? timing : (rest ?? timing)) ?? timings.current.own ?? {};
+    layer(node.current, token, "view", on ? (state as State) : null, soften(given));
+  }, []);
+  const signature = look && JSON.stringify(look, readable);
+  useLayoutEffect(apply, [signature]);
+
+  useConnection(() => {
+    const element = node.current;
+    const within = elementOf(root);
+    // With `once` there is nothing left to watch after the first time.
+    if (!element || !look || within === null || (once && inside.current)) return null;
+    return [
+      [element, within, margin, amount, once],
+      () => {
+        let live = true;
+        const stop = observe(
+          element,
+          () => {
+            inside.current = true;
+            apply();
+            return () => {
+              // Stopping with `once` calls this too, and the element keeps its look then.
+              if (!live) return;
+              inside.current = false;
+              apply();
+            };
+          },
+          { root: within, margin, amount, once },
+        );
+        return () => {
+          live = false;
+          stop();
+          // The next observer starts from outside and reports only entering.
+          if (once) return;
+          inside.current = false;
+          apply();
+        };
+      },
+    ];
+  });
 }
 
 const isValue = (entry: unknown): entry is MotionValue<number | string> =>
@@ -323,18 +413,78 @@ export function useFollow(source: MotionValue<number>, spring: SpringOptions): M
   return useState(() => follow(source, spring))[0];
 }
 
-const made = new Map<string, FunctionComponent<any>>();
+/** An element, or a ref to one; `null` while it is not there yet. */
+export type ElementSource = Element | RefObject<Element | null> | null;
 
-export const m = new Proxy({} as Elements, {
-  get(_, tag: string) {
+/** `undefined` when none is asked for, `null` when it is not there yet. */
+const elementOf = (source: ElementSource | undefined) =>
+  source && "current" in source ? source.current : source;
+
+/** Connects after every ref is set, and again when what it is connected to changes. */
+function useConnection(wanted: () => [key: unknown[], connect: () => () => void] | null) {
+  const held = useRef<{ key: unknown[]; off(): void } | null>(null);
+  const drop = useCallback(() => {
+    held.current?.off();
+    held.current = null;
+  }, []);
+  useEffect(() => {
+    const next = wanted();
+    if (next && held.current?.key.every((each, i) => Object.is(each, next[0][i]))) return;
+    drop();
+    if (next) held.current = { key: next[0], off: next[1]() };
+  });
+  useEffect(() => drop, []);
+}
+
+export function useScroll({
+  target,
+  container,
+  axis,
+  offset,
+}: Omit<ScrollOptions, "target" | "container"> & {
+  target?: ElementSource;
+  container?: ElementSource;
+} = {}): MotionValue<number> {
+  const progress = useState(() => value(0))[0];
+  useConnection(() => {
+    const own = elementOf(target);
+    const within = elementOf(container);
+    if (own === null || within === null) return null;
+    return [
+      [own, within, axis, offset?.join()],
+      () => scroll((each) => progress.set(each), { target: own, container: within, axis, offset }),
+    ];
+  });
+  return progress;
+}
+
+const made = new Map<string, FunctionComponent<any>>();
+const created = new WeakMap<object, FunctionComponent<any>>();
+
+function motionOf(type: ElementType, name: string) {
+  const component: FunctionComponent<any> = function Motion(props) {
+    return useMotionElement(type, props);
+  };
+  component.displayName = `m.${name}`;
+  return component;
+}
+
+/** The same component for the same input, so that creating one in a render does not remount it. */
+function create(input: ElementType & { displayName?: string; name?: string }) {
+  let component = created.get(input as object);
+  if (!component)
+    created.set(input as object, (component = motionOf(input, `create(${input.displayName || input.name || "Component"})`)));
+  return component;
+}
+
+/** Read by the language and by tools, never a tag. */
+const NOT_TAGS = new Set(["then", "toJSON", "$$typeof"]);
+
+export const m = new Proxy({ create } as unknown as Elements & Creator, {
+  get(target, tag: string | symbol) {
+    if (typeof tag !== "string" || tag in target || NOT_TAGS.has(tag)) return Reflect.get(target, tag);
     let component = made.get(tag);
-    if (!component) {
-      component = function Motion(props: any) {
-        return useMotionElement(tag, props);
-      };
-      component.displayName = `m.${tag}`;
-      made.set(tag, component);
-    }
+    if (!component) made.set(tag, (component = motionOf(tag as ElementType, tag)));
     return component;
   },
 });
@@ -427,7 +577,8 @@ class Pop extends Component<PopProps> {
 
   getSnapshotBeforeUpdate(previous: PopProps) {
     if (!this.props.pop || !previous.present || this.props.present) return null;
-    const nodes = [...this.props.nodes];
+    // A node without a box cannot be placed, so what it holds is placed instead.
+    const nodes = [...this.props.nodes].filter((node) => getComputedStyle(node).display !== "contents");
     return nodes
       .filter((node) => !nodes.some((other) => other !== node && other.contains(node)))
       .map(spotOf)
@@ -527,10 +678,29 @@ function Item({ data, present, skip, pop, propagate, onGone, children }: ItemPro
     else store.check();
   }, [here]);
 
+  // A plain element around the `m` elements has to leave the flow as well.
+  const plain =
+    pop && typeof (children as ReactElement).type === "string"
+      ? (children as ReactElement<{ ref?: Ref<Element> }>)
+      : null;
+  const own = plain?.props.ref;
+  const placed = useCallback(
+    (node: Element | null) => {
+      const leave = node instanceof HTMLElement ? actions.place(node) : undefined;
+      const release = assign(own, node);
+      return () => {
+        leave?.();
+        if (typeof release === "function") release();
+        else assign(own, null);
+      };
+    },
+    [own, actions],
+  );
+
   return createElement(
     Context.Provider,
     { value },
-    createElement(Pop, { present, pop, nodes: store.nodes }, children),
+    createElement(Pop, { present, pop, nodes: store.nodes }, plain ? cloneElement(plain, { ref: placed }) : children),
   );
 }
 
@@ -561,6 +731,7 @@ export function Presence({
   const mounted = useRef(false);
   const alive = useRef(false);
   const removing = useRef(false);
+  const owed = useRef<(() => void) | undefined>(undefined);
   const [, redraw] = useReducer((count: number) => count + 1, 0);
 
   const incoming = Children.toArray(children)
@@ -579,13 +750,24 @@ export function Presence({
     shown.current = entries;
   });
 
+  const complete = useCallback(() => {
+    const call = owed.current;
+    owed.current = undefined;
+    call?.();
+  }, []);
+
   useLayoutEffect(() => {
     mounted.current = true;
     alive.current = true;
     return () => {
       alive.current = false;
+      // An outer Presence may take this one away in the same commit.
+      queueMicrotask(complete);
     };
   }, []);
+
+  // Runs after the commit that took the last leaving child out of the document.
+  useLayoutEffect(complete);
 
   const remove = (key: string) => {
     if (!alive.current && mounted.current) return;
@@ -593,8 +775,8 @@ export function Presence({
     if (next.length === shown.current.length) return;
     shown.current = next;
     removing.current = true;
+    if (!next.some((entry) => entry.leaving)) owed.current = onExitComplete;
     redraw();
-    if (!next.some((entry) => entry.leaving)) onExitComplete?.();
   };
 
   const skip = !initial && !mounted.current;

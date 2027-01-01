@@ -144,7 +144,14 @@ export function drag(element: HTMLElement, options: DragOptions): Drag {
       },
       wire,
     );
-    window.addEventListener("blur", cancel, wire);
+    window.addEventListener(
+      "blur",
+      (event) => {
+        /* Capturing also hears every element that loses focus, which a press itself can cause. */
+        if (event.target === window) cancel();
+      },
+      wire,
+    );
     window.addEventListener(
       "keydown",
       (event) => {

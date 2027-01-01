@@ -328,6 +328,13 @@ function undisturbed(now: Element[], before: Map<Element, Box | undefined>) {
   return kept;
 }
 
+/** Nothing moves, so the change is already complete: tells `onUpdate` once. */
+function arrived(options: AnimateOptions | undefined): Controls {
+  const controls = group([]);
+  if (options?.onUpdate) void controls.finished.then(() => options.onUpdate!(1));
+  return controls;
+}
+
 export function snapshot(elements: () => Iterable<Element>, keep = false) {
   const old = [...elements()];
   const byElement = new Map<Element, Seen>();
@@ -351,14 +358,19 @@ export function snapshot(elements: () => Iterable<Element>, keep = false) {
     const kept = before ? undisturbed(now, before) : new Set<Element>();
     for (const element of new Set([...old, ...now]))
       if (!kept.has(element)) flights.get(element)?.release();
-    if (isInstant()) return group([]);
+    if (isInstant()) return arrived(now[0] && optionsOf(now[0]));
+    let skipped: AnimateOptions | undefined;
     const reduced = prefersReduced();
 
     const items = new Map<Element, Item>();
     const all = new Set(now);
     for (const element of now) {
       const options = optionsOf(element);
-      if (kept.has(element) || (reduced && options.reduced !== "ignore")) continue;
+      if (kept.has(element)) continue;
+      if (reduced && options.reduced !== "ignore") {
+        skipped ??= options;
+        continue;
+      }
       const timing = timingOf(options);
       const found = measure(element);
       const name = nameOf(element);
@@ -410,7 +422,7 @@ export function snapshot(elements: () => Iterable<Element>, keep = false) {
       }
       duration = Math.max(duration, delay + Math.max(...item.tracks.map((each) => each.duration)));
     });
-    if (duration === 0) return group([]);
+    if (duration === 0) return arrived(skipped);
 
     const count = Math.max(32, Math.ceil(duration * 60));
     const cache = new Map<Element, DOMMatrix>();
@@ -431,7 +443,7 @@ export function snapshot(elements: () => Iterable<Element>, keep = false) {
     });
     const controls = group([...planned.map(({ item, frames }) => play(item, frames!, duration)), ...smeared]);
     const first = planned[0]?.item;
-    const watched = first ? watch(controls, { ...timingOf(first.options), ...first.options }, 1) : controls;
+    const watched = first ? watch(controls, { ...timingOf(first.options), ...first.options }, movers.map((item) => item.delay)) : controls;
     for (const { item } of planned)
       if (!reduced || item.options.reduced === "ignore")
         for (const effect of parts(item.options.motionBlur).effects) effect.run(item.element, watched);

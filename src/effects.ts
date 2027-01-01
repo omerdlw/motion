@@ -1,4 +1,5 @@
 import type { Controls, Outcome } from "./controls.ts";
+import { copyOf } from "./copy.ts";
 
 export interface Motion {
   x: number;
@@ -205,7 +206,7 @@ const COPIED = [
 const GAP = 1;
 
 function echo(element: Element) {
-  const node = element.cloneNode(true) as HTMLElement;
+  const node = copyOf(element);
   const style = getComputedStyle(element);
   for (const each of [node, ...node.querySelectorAll("[id]")]) each.removeAttribute("id");
   node.removeAttribute("data-layout");

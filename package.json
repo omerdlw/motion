@@ -1,7 +1,7 @@
 {
   "name": "@omerdlw/motion",
-  "version": "1.0.0",
-  "description": "Small, zero-dependency animation library for the web: springs, layout animations, page transitions, motion blur and a React layer.",
+  "version": "1.0.1",
+  "description": "Zero-dependency animation library for the web, with springs, layout animations, page transitions and an optional React layer.",
   "keywords": [
     "animation",
     "spring",

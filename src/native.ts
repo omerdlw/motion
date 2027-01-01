@@ -1,7 +1,7 @@
 import { blurFrames, heldBlur, holdBlur } from "./blur.ts";
 import { assertSpeed, assertTime, type Controls, deferred, type Outcome } from "./controls.ts";
 import { EASE, type Generator, generator, type Sample, type TimingOptions } from "./generators.ts";
-import { type Carry, claim, forget, owns, type Running, type State } from "./registry.ts";
+import { type Carry, claim, disown, forget, owns, type Running, type State } from "./registry.ts";
 import { type Channel, computed, keepInline, kebab, translation, type Value, written } from "./values.ts";
 
 export function toLinear(curve: Generator, samples = 32): string {
@@ -194,6 +194,7 @@ export function playChannel(
     dead = true;
     drop();
     forget(element, property, self);
+    if (outcome === "cancelled") disown(element, property, self);
     resolve(outcome);
   }
 

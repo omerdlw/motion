@@ -5,7 +5,7 @@ import { running } from "./registry.ts";
 import { computed, keepInline, kebab, translation, type Value, written } from "./values.ts";
 
 export type State = Record<string, Value>;
-export type Kind = "state" | "hover" | "press";
+export type Kind = "state" | "view" | "hover" | "press";
 export type Result = "left" | "returned" | "stayed";
 
 interface Departure {
@@ -114,6 +114,7 @@ function wanted(stage: Stage): State {
   return Object.assign(
     {},
     ...active.filter((each) => each.kind === "state").map((each) => each.state),
+    ...active.filter((each) => each.kind === "view").map((each) => each.state),
     ...active.filter((each) => each.kind === "hover").map((each) => each.state),
     ...active.filter((each) => each.kind === "press").map((each) => each.state),
   );

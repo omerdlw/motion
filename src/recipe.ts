@@ -1,7 +1,7 @@
 import type { AnimateOptions } from "./animate.ts";
 import { delayOf } from "./animate.ts";
 import { enter, soften, validate, wireHover, wirePress } from "./behaviors.ts";
-import { departed, dispose, type Kind, layer, leave, type State } from "./stage.ts";
+import { departed, dispose, layer, leave, type State } from "./stage.ts";
 import { channels, type Value } from "./values.ts";
 
 export type Look = {
@@ -29,6 +29,13 @@ export interface Bound {
 }
 
 type Timed = (options?: AnimateOptions) => AnimateOptions;
+
+/** Gives an element its place among those sharing the same moves, for a `delay` function. */
+function staggered(all: [Element, Moves][], element: Element, moves: Moves) {
+  const alike = all.filter(([, other]) => other === moves);
+  const index = alike.findIndex(([other]) => other === element);
+  return (given: AnimateOptions) => ({ ...given, delay: delayOf(given, index, alike.length) }) as AnimateOptions;
+}
 
 function split(look: Look): [State, AnimateOptions | undefined] {
   const { timing, ...state } = look;
@@ -59,12 +66,12 @@ export function makeRecipe(timed: Timed) {
       }
       check();
 
-      const tokens: Record<Exclude<Kind, "state">, WeakMap<Element, object>> = {
+      const tokens: Record<"hover" | "press", WeakMap<Element, object>> = {
         hover: new WeakMap(),
         press: new WeakMap(),
       };
 
-      function behaviour(kind: Exclude<Kind, "state">, wire: typeof wireHover) {
+      function behaviour(kind: "hover" | "press", wire: typeof wireHover) {
         let active: [Element, object, AnimateOptions][] = [];
         let held = false;
         let unwire: (() => void) | null = null;
@@ -81,10 +88,7 @@ export function makeRecipe(timed: Timed) {
             const [state, timing] = split(look);
             let token = tokens[kind].get(element);
             if (!token) tokens[kind].set(element, (token = {}));
-            const alike = all.filter(([, other]) => other === moves);
-            const index = alike.findIndex(([other]) => other === element);
-            const at = (given: AnimateOptions) =>
-              ({ ...given, delay: delayOf(given, index, alike.length) }) as AnimateOptions;
+            const at = staggered(all, element, moves);
             layer(element, token, kind, state, at(soften(timed(timing))));
             return [[element, token, at(soften(timed(moves.rest ?? timing)))] as [Element, object, AnimateOptions]];
           });
@@ -109,19 +113,16 @@ export function makeRecipe(timed: Timed) {
         };
       }
 
-      function arrive(only: (element: Element) => boolean) {
-        for (const [element, moves] of members()) {
-          if (!only(element)) continue;
+      function arrive(only: (element: Element, moves: Moves) => boolean) {
+        const all = members();
+        for (const [element, moves] of all) {
+          if (!only(element, moves)) continue;
           const [state, timing] = moves.enter ? split(moves.enter) : [{}, undefined];
-          enter(element, state, timed(timing));
+          enter(element, state, staggered(all, element, moves)(timed(timing)));
         }
       }
 
-      for (const [element, moves] of members()) {
-        if (!entering || !moves.enter) continue;
-        const [state, timing] = split(moves.enter);
-        enter(element, state, timed(timing));
-      }
+      if (entering) arrive((_, moves) => Boolean(moves.enter));
 
       const behaviours = [behaviour("hover", wireHover), behaviour("press", wirePress)];
       for (const each of behaviours) each.sync();
@@ -134,11 +135,12 @@ export function makeRecipe(timed: Timed) {
         },
         async exit({ remove = true } = {}) {
           const mine = ++turn;
-          const going = members().filter(([, moves]) => moves.exit);
+          const all = members();
+          const going = all.filter(([, moves]) => moves.exit);
           const results = await Promise.all(
             going.map(([element, moves]) => {
               const [state, timing] = split(moves.exit!);
-              return leave(element, state, timed(timing));
+              return leave(element, state, staggered(all, element, moves)(timed(timing)));
             }),
           );
           if (!remove || mine !== turn || results.includes("returned")) return;

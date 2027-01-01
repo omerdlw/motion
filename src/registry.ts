@@ -23,8 +23,14 @@ export interface Running {
 const registry = new WeakMap<Element, Map<string, Running>>();
 const latest = new WeakMap<Element, Map<string, Running>>();
 
+/** Whether `own` may take the property back: nothing has claimed it since, or that claim was cancelled. */
 export const owns = (element: Element, property: string, own: Running) =>
-  latest.get(element)?.get(property) === own;
+  (latest.get(element)?.get(property) ?? own) === own;
+
+export function disown(element: Element, property: string, own: Running) {
+  const last = latest.get(element);
+  if (last?.get(property) === own) last.delete(property);
+}
 
 export const running = (element: Element, property: string) => registry.get(element)?.get(property);
 

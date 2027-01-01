@@ -1,6 +1,7 @@
 import { animate, type AnimateOptions } from "./animate.ts";
 import type { Controls } from "./controls.ts";
 import { enter, exit } from "./behaviors.ts";
+import { copyOf } from "./copy.ts";
 import { prefersReduced } from "./reduced.ts";
 import { dispose, type State } from "./stage.ts";
 
@@ -61,7 +62,7 @@ function park(node: HTMLElement, { x, y, width, height }: DOMRect, radius: strin
 function lift(element: HTMLElement): Flyer | null {
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
-  const node = element.cloneNode(true) as HTMLElement;
+  const node = copyOf(element);
   const name = element.getAttribute(CARRY)!;
   const style = getComputedStyle(element);
   const opacity = Number(style.opacity);

@@ -42,7 +42,7 @@ Each value is either a destination or a `[from, to]` pair.
 | `bounce` | Makes the timing a spring | |
 | `stiffness`, `damping` | A physical spring | |
 | `delay` | Seconds, or `(index, total) => seconds` | `0` |
-| `onUpdate` | Receives the number; for elements, the progress from 0 to 1 | |
+| `onUpdate` | Receives the number; for elements, the progress from 0 to 1, averaged over them when they stagger | |
 | `reduced` | `"respect"` `"ignore"` | `"respect"` |
 | `motionBlur` | A number, an effect or a list of them | |
 

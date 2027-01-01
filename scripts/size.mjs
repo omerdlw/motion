@@ -25,5 +25,5 @@ const page = (await size(["index.ts", "page.ts"])) - main;
 const values = (await size(["index.ts", "store.ts"])) - main;
 const drag = (await size(["index.ts", "drag.ts"])) - main;
 const effects = (await size(["index.ts", "effects.ts"])) - main;
-console.log(`main ${main} bytes gzip, limit 10240; layout adds ${extra}, react adds ${react}, scroll adds ${scroll}, page adds ${page}, effects adds ${effects}, values adds ${values}, drag adds ${drag}, limit 3072 each, react 5120`);
-if (main >= 10240 || react >= 5120 || [extra, scroll, page, effects, values, drag].some((each) => each >= 3072)) process.exit(1);
+console.log(`main ${main} bytes gzip, limit 10240; layout adds ${extra}, react adds ${react}, scroll adds ${scroll}, page adds ${page}, effects adds ${effects}, values adds ${values}, drag adds ${drag}, limit 3072 each, react 6144`);
+if (main >= 10240 || react >= 6144 || [extra, scroll, page, effects, values, drag].some((each) => each >= 3072)) process.exit(1);

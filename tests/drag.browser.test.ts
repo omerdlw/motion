@@ -122,3 +122,34 @@ test("a cancelled drag says so once, and a press that never moved does not", () 
   handle.stop();
   el.remove();
 });
+
+test("another element losing focus to the press does not cancel the drag", () => {
+  const onCancel = vi.fn();
+  const { el, y, onEnd } = start({ onCancel });
+  const button = document.body.appendChild(document.createElement("button"));
+  button.focus();
+  point(el, "pointerdown", 0, 0);
+  /* A synthetic press moves no focus, so the blur that follows a real one is sent by hand. */
+  button.dispatchEvent(new FocusEvent("blur"));
+  point(window, "pointermove", 0, 50);
+  expect(y.get()).toBe(50);
+  button.dispatchEvent(new FocusEvent("blur"));
+  point(window, "pointermove", 0, 60);
+  expect(y.get()).toBe(60);
+  point(window, "pointerup", 0, 60);
+  expect(onEnd).toHaveBeenCalledTimes(1);
+  expect(onCancel).not.toHaveBeenCalled();
+});
+
+test("the window losing focus cancels the drag", async () => {
+  const onCancel = vi.fn();
+  const { el, y, onEnd } = start({ onCancel });
+  point(el, "pointerdown", 0, 0);
+  point(window, "pointermove", 0, 50);
+  window.dispatchEvent(new FocusEvent("blur"));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  await expect.poll(() => y.get()).toBe(0);
+  point(window, "pointermove", 0, 80);
+  expect(y.get()).toBe(0);
+  expect(onEnd).not.toHaveBeenCalled();
+});
